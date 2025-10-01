@@ -1,10 +1,19 @@
 import json
 
 def flight_search(origin: str, destination: str):
+    """ 
+        Handle flight search requests using the flight_search tool.
+        example user message: "Find me flights from NYC to LAX next weekend."
+        gets origin, destination from the message and uses the flight_search tool to find flights.
+        
+    """
+    print(f"Origin: {origin}, Destination: {destination}")
+    print(f"Searching flights from {origin} to {destination}")
     try:
-        with open("flights.json", "r") as f:
+        with open("/Users/pepo_abdo/Desktop/TravelAI/Travel_AI/Travel_Workflow/flights.json", "r") as f:
             flights = json.load(f)
-        return [f for f in flights if f.get("origin") == origin and f.get("destination") == destination]
+            print(f"Loaded flights data: {flights}")
+        return flights
     except FileNotFoundError:
         return []
 

@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict
 
@@ -26,95 +27,53 @@ class RouterNode(BaseAgentNode):
             "flight_agent": {
                 "description": "Flight search, booking, changes, airline information",
                 "keywords": [
-                    "flight",
-                    "flights",
-                    "fly",
-                    "airline",
-                    "airport",
-                    "departure",
-                    "arrival",
-                    "booking",
+                    "flight", "flights", "fly", "airline", "airport",
+                    "departure", "arrival", "booking"
                 ],
                 "entities": [
-                    "origin",
-                    "destination",
-                    "departure_date",
-                    "return_date",
-                    "passengers",
-                    "class",
+                    "origin", "destination", "departure_date",
+                    "return_date", "passengers", "class"
                 ],
             },
             "accommodation_agent": {
                 "description": "Hotels, rentals, lodging, accommodation booking",
                 "keywords": [
-                    "hotel",
-                    "hotels",
-                    "accommodation",
-                    "stay",
-                    "rental",
-                    "airbnb",
-                    "lodging",
-                    "room",
+                    "hotel", "hotels", "accommodation", "stay",
+                    "rental", "airbnb", "lodging", "room"
                 ],
                 "entities": [
-                    "location",
-                    "check_in",
-                    "check_out",
-                    "guests",
-                    "room_type",
+                    "location", "check_in", "check_out", "guests", "room_type"
                 ],
             },
             "budget_agent": {
                 "description": "Budget planning, cost analysis, expense tracking",
                 "keywords": [
-                    "budget",
-                    "cost",
-                    "price",
-                    "expensive",
-                    "cheap",
-                    "afford",
-                    "money",
-                    "expenses",
+                    "budget", "cost", "price", "expensive",
+                    "cheap", "afford", "money", "expenses"
                 ],
                 "entities": ["budget_total", "currency", "price_range"],
             },
             "itinerary_agent": {
                 "description": "Trip planning, scheduling, activities, day-by-day planning",
                 "keywords": [
-                    "itinerary",
-                    "plan",
-                    "schedule",
-                    "activity",
-                    "activities",
-                    "tour",
-                    "sightseeing",
+                    "itinerary", "plan", "schedule", "activity",
+                    "activities", "tour", "sightseeing"
                 ],
                 "entities": ["travel_dates", "duration", "activities", "preferences"],
             },
             "destination_research_agent": {
                 "description": "Destination research, recommendations, local information",
                 "keywords": [
-                    "destination",
-                    "place",
-                    "city",
-                    "country",
-                    "visit",
-                    "recommend",
-                    "explore",
-                    "travel",
+                    "destination", "place", "city", "country",
+                    "visit", "recommend", "explore", "travel"
                 ],
                 "entities": ["destination", "interests", "season", "duration"],
             },
             "travel_agent": {
                 "description": "General travel assistance, documentation, travel tips, multi-domain queries",
                 "keywords": [
-                    "travel",
-                    "trip",
-                    "vacation",
-                    "passport",
-                    "visa",
-                    "insurance",
-                    "tips",
+                    "travel", "trip", "vacation", "passport",
+                    "visa", "insurance", "tips"
                 ],
                 "entities": ["travel_type", "duration", "group_size"],
             },
@@ -142,6 +101,19 @@ class RouterNode(BaseAgentNode):
         )
         return state
 
+    def _safe_json_parse(self, text: str) -> Dict[str, Any]:
+        """Try to parse JSON safely, even if wrapped in text or markdown."""
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            match = re.search(r"\{.*\}", text, re.DOTALL)
+            if match:
+                try:
+                    return json.loads(match.group(0))
+                except json.JSONDecodeError:
+                    pass
+        return {}
+
     async def _classify_intent(self, message: str, context: Dict[str, Any]) -> Dict[str, Any]:
         classification_prompt = self._build_classification_prompt(message, context)
         try:
@@ -151,7 +123,10 @@ class RouterNode(BaseAgentNode):
             ]
             response = await self.classifier.ainvoke(messages)
             content = response.content if hasattr(response, "content") else str(response)
-            classification = json.loads(content)
+
+            self.logger.debug(f"Raw classification response: {content}")
+
+            classification = self._safe_json_parse(content)
             if not self._validate_classification(classification):
                 return {
                     "agent": "travel_agent",
@@ -188,7 +163,7 @@ class RouterNode(BaseAgentNode):
         - accommodation_agent: Hotels, rentals, lodging, accommodation booking
         - budget_agent: Budget planning, cost analysis, expense tracking
         - itinerary_agent: Trip planning, scheduling, activities, day-by-day planning
-        - destination_agent: Destination research, recommendations, local information
+        - destination_research_agent: Destination research, recommendations, local information
         - travel_agent: General travel assistance, documentation, travel tips, multi-domain queries
         
         Classification Rules:
@@ -196,7 +171,7 @@ class RouterNode(BaseAgentNode):
         2. If asking about hotels, accommodations, places to stay → accommodation_agent
         3. If asking about costs, budgets, expenses → budget_agent
         4. If asking about itineraries, schedules, daily plans → itinerary_agent
-        5. If asking about destinations, attractions, local info → destination_agent
+        5. If asking about destinations, attractions, local info → destination_research_agent
         6. For general travel questions or unclear intent → travel_agent
         
         Respond with valid JSON only:
@@ -229,7 +204,7 @@ class RouterNode(BaseAgentNode):
             "budget_agent",
             "itinerary_agent",
             "destination_research_agent",
-            "general_agent",
+            "travel_agent",
         ]
         if not all(key in classification for key in required_keys):
             logger.warning(f"Classification missing required keys: {classification}")
@@ -297,7 +272,7 @@ class RouterNode(BaseAgentNode):
 
     def _get_safe_fallback_classification(self) -> Dict[str, Any]:
         return {
-            "agent": "general_agent",
+            "agent": "travel_agent",
             "confidence": 0.3,
             "reasoning": "Safe fallback due to classification failure",
         }
