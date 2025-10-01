@@ -1,0 +1,12 @@
+[
+    {
+        "destination": "Los Angeles",
+        "attraction": "Hollywood Sign",
+        "description": "Iconic landmark"
+    },
+    {
+        "destination": "Los Angeles",
+        "attraction": "Disneyland",
+        "description": "Theme park"
+    }
+]

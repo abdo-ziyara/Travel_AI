@@ -1,0 +1,14 @@
+[
+    {
+        "location": "Los Angeles",
+        "name": "Hotel California",
+        "price_per_night": 200,
+        "rating": 4.5
+    },
+    {
+        "location": "San Francisco",
+        "name": "Golden Gate Inn",
+        "price_per_night": 250,
+        "rating": 4.0
+    }
+]
